@@ -22,6 +22,23 @@ int is_mul(int M, int N, int A[N][M], int B[M][N], int C[N][N]);
 char mul_submit_desc[] = "Multiply submission";
 void mul_submit(int M, int N, int A[N][M], int B[M][N], int C[N][N])
 {
+    int i, j, k, ii, jj, kk, tmp;
+
+    /* C 初始是随机值，先清零 */
+    for (i = 0; i < N; i++)
+        for (j = 0; j < N; j++)
+            C[i][j] = 0;
+
+    /* 8×8 分块的 i-k-j 顺序乘法：A[i][k] 提到 j 循环外复用 */
+    for (ii = 0; ii < N; ii += 8)
+        for (kk = 0; kk < M; kk += 8)
+            for (jj = 0; jj < N; jj += 8)
+                for (i = ii; i < ii + 8 && i < N; i++)
+                    for (k = kk; k < kk + 8 && k < M; k++) {
+                        tmp = A[i][k];
+                        for (j = jj; j < jj + 8 && j < N; j++)
+                            C[i][j] += tmp * B[k][j];
+                    }
 }
 
 /*

@@ -58,8 +58,65 @@ static void usage(const char *prog)
  */
 static void access_cache(uint64_t addr)
 {
-    (void)addr;
-    (void)tick;
+    uint64_t set_index, tag, oldest;
+    line_t *set;
+    int i, victim;
+
+    /* 组索引：地址去掉 b 位块内偏移后，取低 s 位。
+     * s == 0 时只有一组，直接取 0，避免对 64 位移位。 */
+    if (s == 0)
+        set_index = 0;
+    else
+        set_index = (addr >> b) & ((((uint64_t)1) << s) - 1);
+
+    /* 标记 tag：地址去掉 b+s 位。b + s == 64 时避免移位 64 位。 */
+    if (b + s >= 64)
+        tag = 0;
+    else
+        tag = addr >> (b + s);
+
+    set = &cache[(size_t)set_index * E];
+
+    /* 在该组的 E 行里找命中 */
+    for (i = 0; i < E; i++) {
+        if (set[i].valid && set[i].tag == tag) {
+            set[i].last_used = ++tick;   /* 更新为最近使用 */
+            hits++;
+            if (verbose)
+                printf(" hit");
+            return;
+        }
+    }
+
+    /* 缺失：先找空行，否则按 LRU 选一行换出 */
+    misses++;
+    victim = -1;
+    for (i = 0; i < E; i++) {
+        if (!set[i].valid) {
+            victim = i;
+            break;
+        }
+    }
+    if (victim == -1) {
+        /* 全满：换出最久未使用（last_used 最小）的行 */
+        victim = 0;
+        oldest = set[0].last_used;
+        for (i = 1; i < E; i++) {
+            if (set[i].last_used < oldest) {
+                oldest = set[i].last_used;
+                victim = i;
+            }
+        }
+        evictions++;
+        if (verbose)
+            printf(" miss eviction");
+    } else {
+        if (verbose)
+            printf(" miss");
+    }
+    set[victim].valid = 1;
+    set[victim].tag = tag;
+    set[victim].last_used = ++tick;
 }
 
 /* replay - run every data access in the trace through the cache */
