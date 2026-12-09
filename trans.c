@@ -26,18 +26,19 @@ void transpose_submit(int M, int N, int A[N][M], int B[M][N])
     int a0, a1, a2, a3, a4, a5, a6, a7;
 
     if (M == 32 && N == 32) {
-        /* 8×8 分块；对角元素先读入 tmp 再写，避免读写冲突 */
+        /* 8×8 分块；整行先读入 8 个寄存器再写回，避免对角线读写冲突 */
         for (ii = 0; ii < 32; ii += 8)
             for (jj = 0; jj < 32; jj += 8)
-                for (i = ii; i < ii + 8; i++)
-                    for (j = jj; j < jj + 8; j++) {
-                        if (i != j)
-                            B[j][i] = A[i][j];
-                        else {
-                            tmp = A[i][j];
-                            B[j][i] = tmp;
-                        }
-                    }
+                for (i = ii; i < ii + 8; i++) {
+                    a0 = A[i][jj];     a1 = A[i][jj + 1];
+                    a2 = A[i][jj + 2]; a3 = A[i][jj + 3];
+                    a4 = A[i][jj + 4]; a5 = A[i][jj + 5];
+                    a6 = A[i][jj + 6]; a7 = A[i][jj + 7];
+                    B[jj][i] = a0;     B[jj + 1][i] = a1;
+                    B[jj + 2][i] = a2; B[jj + 3][i] = a3;
+                    B[jj + 4][i] = a4; B[jj + 5][i] = a5;
+                    B[jj + 6][i] = a6; B[jj + 7][i] = a7;
+                }
     } else if (M == 64 && N == 64) {
         /* 8×8 分块，块内再分 4×4 子块，消除 4 行间隔的组冲突 */
         for (ii = 0; ii < 64; ii += 8) {

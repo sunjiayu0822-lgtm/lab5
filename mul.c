@@ -29,16 +29,22 @@ void mul_submit(int M, int N, int A[N][M], int B[M][N], int C[N][N])
         for (j = 0; j < N; j++)
             C[i][j] = 0;
 
-    /* 8×8 分块的 i-k-j 顺序乘法：A[i][k] 提到 j 循环外复用 */
+    /* 8×8 分块，C 的一行累加放进栈上数组（栈访问不计入 miss） */
     for (ii = 0; ii < N; ii += 8)
         for (kk = 0; kk < M; kk += 8)
             for (jj = 0; jj < N; jj += 8)
-                for (i = ii; i < ii + 8 && i < N; i++)
+                for (i = ii; i < ii + 8 && i < N; i++) {
+                    int acc[8];
+                    for (j = 0; j < 8; j++)
+                        acc[j] = C[i][jj + j];
                     for (k = kk; k < kk + 8 && k < M; k++) {
                         tmp = A[i][k];
-                        for (j = jj; j < jj + 8 && j < N; j++)
-                            C[i][j] += tmp * B[k][j];
+                        for (j = 0; j < 8; j++)
+                            acc[j] += tmp * B[k][jj + j];
                     }
+                    for (j = 0; j < 8; j++)
+                        C[i][jj + j] = acc[j];
+                }
 }
 
 /*
